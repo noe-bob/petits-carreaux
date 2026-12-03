@@ -128,10 +128,10 @@ def convertir(texte):
     return cours, repetitions
 
 
-# Choix de l'utilisateur (3 déc. 2026) : seulement « Ecole des Mines » en toutes
-# lettres ou le sigle « EMSE ». « Mines » tout court ou « (+ Mines) » ne suffit pas,
-# même si la fac renomme ainsi une épreuve en cours de semestre.
-MOTIF_MINES = re.compile(r"[ée]cole des mines|\bEMSE\b", re.I)
+# Choix de l'utilisateur (3 déc. 2026) : le mot « Mines » suffit, quelle que soit
+# la forme — « Ecole des Mines », « Mines », « (+ Mines) » — ainsi que le sigle « EMSE ».
+# La fac renomme les épreuves en cours de semestre : ne pas exiger la forme longue.
+MOTIF_MINES = re.compile(r"\bmines\b|\bEMSE\b", re.I)
 MOTIF_RATTRAPAGE = re.compile(r"seconde chance|rattrapage", re.I)
 DEBUT_EXAMEN = re.compile(
     r"^(contr[ôo]le( terminal| continu)?|cc\s*\d*|r[ée]gime terminal|seconde chance|\+)\s*", re.I)
