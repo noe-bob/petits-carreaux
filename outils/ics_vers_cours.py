@@ -128,8 +128,10 @@ def convertir(texte):
     return cours, repetitions
 
 
-# « Ecole des Mines » en toutes lettres, ou son sigle (les rattrapages disent « EMSE »)
-MOTIF_MINES = re.compile(r"[ée]cole des mines|\bEMSE\b", re.I)
+# La fac écrit tour à tour « Ecole des Mines », « Mines » tout court, « (+ Mines) »
+# ou le sigle « EMSE » — et renomme les épreuves en cours de semestre
+# (Mesure et Intégration est passé de « Ecole des Mines » à « Mines » fin novembre).
+MOTIF_MINES = re.compile(r"\bmines\b|\bEMSE\b", re.I)
 MOTIF_RATTRAPAGE = re.compile(r"seconde chance|rattrapage", re.I)
 DEBUT_EXAMEN = re.compile(
     r"^(contr[ôo]le( terminal| continu)?|cc\s*\d*|r[ée]gime terminal|seconde chance|\+)\s*", re.I)
@@ -138,6 +140,8 @@ DEBUT_EXAMEN = re.compile(
 def matiere_l3(titre):
     """« CC2 + Régime Terminal Algèbre (FST +Ecole des Mines) » → « Algèbre »."""
     s = re.sub(r"\([^)]*\)", " ", titre)
+    s = re.sub(r"[()]", " ", s)          # parenthèses orphelines : « … RT + Télécom)) »
+    s = re.sub(r"//.*$", " ", s)         # « … // Etudiants en tiers temps … »
     s = re.sub(r"\s+", " ", s).strip()
     avant = None
     while s != avant:
@@ -149,7 +153,7 @@ def matiere_l3(titre):
 
 def examens_l3(texte):
     """Du calendrier de la L3 de maths, seulement les examens passés au titre
-    de l'École des Mines (« Ecole des Mines » ou « EMSE » dans l'intitulé)."""
+    de l'École des Mines (« Mines » ou « EMSE » dans l'intitulé)."""
     cours, _ = convertir(texte)
     garde = []
     for c in cours:
