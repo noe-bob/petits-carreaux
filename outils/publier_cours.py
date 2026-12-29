@@ -59,22 +59,28 @@ def main():
     courriel = obligatoire("APP_COURRIEL")
     mdp = obligatoire("APP_MOTDEPASSE")
 
-    # 1. le calendrier
-    texte = telecharger(lien)
-
-    if "BEGIN:VEVENT" not in texte:
-        sys.exit("Le lien ne renvoie pas un calendrier (page de connexion ?).")
-
-    cours, repetitions = convertir(texte)
-    if repetitions:
-        sys.exit("%d evenement(s) a repetition non developpes : le format de "
-                 "l'export a change, il faut adapter le convertisseur." % repetitions)
-    if not cours:
-        sys.exit("Aucun cours dans le calendrier.")
-
-    print("Calendrier : %d cours, du %s au %s, %d avec une salle"
-          % (len(cours), cours[0]["date"], cours[-1]["date"],
-             sum(1 for c in cours if c["lieu"])))
+    # 1. le calendrier de l'école.
+    #   Prométhée tombe parfois des jours entiers (503 pendant les vacances de
+    #   Noël 2026) : on garde alors ses cours déjà en base au lieu de tout
+    #   bloquer, pour que la L3 continue d'être mise à jour.
+    #   None = « reprendre ceux de la base ».
+    cours = None
+    try:
+        texte = telecharger(lien)
+        if "BEGIN:VEVENT" not in texte:
+            raise ValueError("le lien ne renvoie pas un calendrier (page de maintenance ?)")
+    except Exception as e:
+        print("::warning::Promethee indisponible (%s) : on garde les cours deja en base." % e)
+    else:
+        cours, repetitions = convertir(texte)
+        if repetitions:
+            sys.exit("%d evenement(s) a repetition non developpes : le format de "
+                     "l'export a change, il faut adapter le convertisseur." % repetitions)
+        if not cours:
+            sys.exit("Aucun cours dans le calendrier.")
+        print("Calendrier : %d cours, du %s au %s, %d avec une salle"
+              % (len(cours), cours[0]["date"], cours[-1]["date"],
+                 sum(1 for c in cours if c["lieu"])))
 
     # 1 bis. les examens de la L3 de maths, s'il y a un lien.
     #   Le serveur de la fac peut tomber : on ne veut ni bloquer Prométhée,
@@ -112,6 +118,15 @@ def main():
         if lignes:
             actuels = lignes[0].get("valeur", {}).get("cours") or []
 
+    if (cours is None or l3 is None) and code != 200:
+        # sans la base, on ne saurait pas quoi garder : mieux vaut ne rien écrire
+        print("::warning::Base illisible (%d) et une source manque : rien n'est ecrit." % code)
+        return
+    if cours is None and l3 is None:
+        print("Aucune source joignable : rien n'est ecrit.")
+        return
+    if cours is None:
+        cours = [c for c in actuels if c.get("source") != "l3"]
     if l3 is None:
         l3 = [c for c in actuels if c.get("source") == "l3"]
     cours = sorted(cours + l3, key=lambda c: (c["date"], c["debut"] or ""))

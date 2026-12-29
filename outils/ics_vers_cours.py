@@ -132,9 +132,9 @@ def convertir(texte):
 # la forme — « Ecole des Mines », « Mines », « (+ Mines) » — ainsi que le sigle « EMSE ».
 # La fac renomme les épreuves en cours de semestre : ne pas exiger la forme longue.
 MOTIF_MINES = re.compile(r"\bmines\b|\bEMSE\b", re.I)
-MOTIF_RATTRAPAGE = re.compile(r"seconde chance|rattrapage", re.I)
+MOTIF_RATTRAPAGE = re.compile(r"(seconde|2n?de?) chance|rattrapage", re.I)
 DEBUT_EXAMEN = re.compile(
-    r"^(contr[ôo]le( terminal| continu)?|cc\s*\d*|r[ée]gime terminal|seconde chance|\+)\s*", re.I)
+    r"^(contr[ôo]le( terminal| continu)?|cc\s*\d*|r[ée]gime terminal|(seconde|2n?de?) chance|\+)\s*", re.I)
 
 
 def matiere_l3(titre):
