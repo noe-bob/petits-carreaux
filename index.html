@@ -4576,8 +4576,52 @@ ul.taches.tournees{ opacity: .72; }
   /* manches toutes pretes, jamais affichees a l'ecran : personne ne doit connaitre les mots avant de jouer.
      Au moins trois notions par ligne, assez proches pour que les memes indices leur conviennent. */
   var MANCHES_IMPOSTEUR = {
-    lycee: { nom: "Lycée", lignes: ["Tangente / Asymptote / Sécante"] },
-    prepa: { nom: "Prépa", lignes: ["Noyau / Image / Espace propre"] }
+    lycee: { nom: "Lycée", lignes: [
+      "Tangente / Asymptote / Sécante",
+      "Vecteur directeur / Vecteur normal / Coefficient directeur",
+      "Factorielle / Puissance / Exponentielle",
+      "Extremum / Point d'inflexion / Point d'intersection",
+      "Loi binomiale / Loi de Bernoulli / Loi uniforme",
+      "Espérance / Fréquence / Probabilité",
+      "Projeté orthogonal / Symétrique / Milieu",
+      "Pythagore / Thalès / Al-Kashi",
+      "Radian / Degré / Pi",
+      "Logarithme népérien / Racine carrée / Fonction inverse",
+      "Théorème des gendarmes / Théorème de comparaison / Croissances comparées",
+      "Initialisation / Hérédité / Conclusion",
+      "Raisonnement par l'absurde / Contre-exemple / Disjonction de cas",
+      "Tableau de signes / Tableau de variations / Tableau de valeurs",
+      "Arbre pondéré / Tableau à double entrée / Diagramme de Venn",
+      "Nombre premier / Nombre impair / Carré parfait",
+      "Nombre irrationnel / Nombre décimal / Nombre rationnel",
+      "Identité remarquable / Double distributivité / Forme canonique",
+      "Produit scalaire / Norme / Colinéarité",
+      "Dichotomie / Méthode de Newton / Balayage",
+      "Quartile / Décile / Étendue"
+    ] },
+    prepa: { nom: "Prépa", lignes: [
+      "Noyau / Image / Espace propre",
+      "Dimension / Rang / Cardinal",
+      "Trace / Déterminant / Polynôme caractéristique",
+      "Valeur propre / Racine d'un polynôme / Point fixe",
+      "Suite de Cauchy / Suite convergente / Suite bornée",
+      "Uniformément continue / Lipschitzienne / Contractante",
+      "Développement limité / Série entière / Formule de Taylor",
+      "Équivalent / Négligeable / Dominé",
+      "Compact / Fermé / Borné",
+      "Ouvert / Voisinage / Intérieur",
+      "Projecteur / Symétrie / Rotation",
+      "Matrice symétrique / Matrice orthogonale / Matrice diagonale",
+      "Groupe / Anneau / Corps",
+      "Isomorphisme / Automorphisme / Endomorphisme",
+      "Somme directe / Supplémentaire / Orthogonal",
+      "Relation d'équivalence / Relation d'ordre / Congruence",
+      "Théorème de Rolle / Accroissements finis / Valeurs intermédiaires",
+      "Convergence simple / Convergence uniforme / Convergence normale",
+      "Bézout / Gauss / Euclide",
+      "Intégration par parties / Changement de variable / Décomposition en éléments simples",
+      "Série géométrique / Série harmonique / Série de Riemann"
+    ] }
   };
   var impoEdition = false;
   var impoManche = null;   /* manche en cours, jamais enregistree */
