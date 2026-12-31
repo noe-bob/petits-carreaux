@@ -4573,6 +4573,12 @@ ul.taches.tournees{ opacity: .72; }
 
   var CLE_IMPOSTEUR = "petits-carreaux.imposteur";
   var impo = { joueurs: "", mots: "", joues: [] };   /* mots : une ligne = des mots voisins separes par « / » */
+  /* manches toutes pretes, jamais affichees a l'ecran : personne ne doit connaitre les mots avant de jouer.
+     Au moins trois notions par ligne, assez proches pour que les memes indices leur conviennent. */
+  var MANCHES_IMPOSTEUR = {
+    lycee: { nom: "Lycée", lignes: ["Tangente / Asymptote / Sécante"] },
+    prepa: { nom: "Prépa", lignes: ["Noyau / Image / Espace propre"] }
+  };
   var impoEdition = false;
   var impoManche = null;   /* manche en cours, jamais enregistree */
 
@@ -4599,9 +4605,9 @@ ul.taches.tournees{ opacity: .72; }
   }
 
   /* « a / b » ; sans espaces, « a/b » marche aussi. Avec les espaces, « 1/2 / 0,5 » reste lisible. */
-  function lignesImposteur(){
+  function lignesImposteur(niveau){
     var deja = {};
-    return impo.mots.split("\n").map(function(s){
+    return (niveau ? MANCHES_IMPOSTEUR[niveau].lignes : impo.mots.split("\n")).map(function(s){
       s = s.trim();
       var vus = {};
       var mots = s.split(/\s\/\s/.test(s) ? /\s+\/\s+/ : "/").map(function(m){ return m.trim(); }).filter(function(m){
@@ -4616,11 +4622,15 @@ ul.taches.tournees{ opacity: .72; }
     });
   }
 
+  function restantesImposteur(niveau){
+    return lignesImposteur(niveau).filter(function(x){ return impo.joues.indexOf(x.cle) < 0; });
+  }
+
   function etatImposteur(){
     var j = joueursImposteur().length, l = lignesImposteur();
     if (j < 2) return "Il faut au moins deux prénoms, séparés par des virgules.";
-    if (!l.length) return "Ajoute au moins une ligne avec deux mots séparés par « / ».";
-    var reste = l.filter(function(x){ return impo.joues.indexOf(x.cle) < 0; }).length;
+    if (!l.length) return "Pour jouer avec vos mots, ajoute une ligne avec deux mots séparés par « / ».";
+    var reste = restantesImposteur().length;
     return j + " joueurs · " + l.length + (l.length > 1 ? " lignes de mots" : " ligne de mots") +
            " · " + reste + (reste > 1 ? " pas encore jouées" : " pas encore jouée");
   }
@@ -4629,6 +4639,9 @@ ul.taches.tournees{ opacity: .72; }
     var e = $("#imp-etat"), b = $("#imp-lancer");
     if (e) e.textContent = etatImposteur();
     if (b) b.disabled = joueursImposteur().length < 2 || !lignesImposteur().length;
+    document.querySelectorAll("[data-imp-niveau]").forEach(function(x){
+      x.disabled = joueursImposteur().length < 2 || !restantesImposteur(x.getAttribute("data-imp-niveau")).length;
+    });
   }
 
   function rendreImposteur(boite){
@@ -4640,12 +4653,18 @@ ul.taches.tournees{ opacity: .72; }
     var h = '<div class="tl-edit">';
     h += '<label class="imp-champ">Joueurs, séparés par des virgules' +
          '<input type="text" id="imp-joueurs" data-garde="1" autocomplete="off" value="' + esc(impo.joueurs) + '"></label>';
+    h += '<div class="imp-champ">Manches préparées, mots cachés jusqu\'au jeu<div class="tl-boutons">' +
+         Object.keys(MANCHES_IMPOSTEUR).map(function(k){
+           var n = restantesImposteur(k).length;
+           return '<button type="button" class="ajouter" data-imp="lancer" data-imp-niveau="' + k + '">' + MANCHES_IMPOSTEUR[k].nom +
+                  (n ? " · " + n + (n > 1 ? " prêtes" : " prête") : " · déjà jouée") + "</button>";
+         }).join("") + "</div></div>";
     if (ouvert) {
       h += '<label class="imp-champ">Mots : une ligne par manche, les mots voisins séparés par « / »' +
            '<textarea id="imp-mots" data-garde="1" autocomplete="off" placeholder="mot / mot voisin">' + esc(impo.mots) + "</textarea></label>";
     }
     h += '<p class="tl-aide" id="imp-etat" role="status"></p>';
-    h += '<div class="tl-boutons"><button type="button" class="ajouter" id="imp-lancer" data-imp="lancer">Distribuer les mots</button>' +
+    h += '<div class="tl-boutons"><button type="button" class="ajouter" id="imp-lancer" data-imp="lancer">Distribuer nos mots</button>' +
          '<button type="button" class="pilule" data-imp="mots">' + (ouvert ? "Cacher les mots" : "Modifier les mots") + "</button>" +
          (impo.joues.length ? '<button type="button" class="pilule" data-imp="oublier">Tout remettre en jeu</button>' : "") + "</div>";
     h += '<p class="tl-aide">À trois ou plus, un seul joueur reçoit un mot différent, sans le savoir. ' +
@@ -4660,15 +4679,16 @@ ul.taches.tournees{ opacity: .72; }
     }
   }
 
-  function lancerImposteur(){
-    var j = joueursImposteur(), l = lignesImposteur();
+  function lancerImposteur(niveau){
+    var j = joueursImposteur(), l = lignesImposteur(niveau);
     if (j.length < 2 || !l.length) return;
 
-    var dispo = l.filter(function(x){ return impo.joues.indexOf(x.cle) < 0; });
+    var dispo = restantesImposteur(niveau);
+    if (!dispo.length && niveau) return;   /* une manche preparee ne sert qu'une fois : ensuite tout le monde connait les mots */
     if (!dispo.length) {
       /* tout est passe : on repart, sans resservir tout de suite la derniere */
       var der = impo.joues[impo.joues.length - 1];
-      impo.joues = [];
+      impo.joues = impo.joues.filter(function(k){ return !l.some(function(x){ return x.cle === k; }); });
       dispo = l.filter(function(x){ return l.length === 1 || x.cle !== der; });
     }
     var ligne = dispo[Math.floor(Math.random() * dispo.length)];
@@ -4679,6 +4699,7 @@ ul.taches.tournees{ opacity: .72; }
     var qui = Math.floor(Math.random() * j.length);
     if (j.length === 2 && Math.random() < 0.5) qui = -1;   /* a deux : meme mot une fois sur deux */
     impoManche = {
+      niveau: niveau || null,
       joueurs: j.map(function(n, i){ return { nom: n, mot: i === qui ? deux[1] : deux[0] }; }),
       imposteur: qui,
       premier: Math.floor(Math.random() * j.length),
@@ -4709,7 +4730,9 @@ ul.taches.tournees{ opacity: .72; }
         return '<li' + (i === m.imposteur && m.joueurs.length > 2 ? ' class="imposteur"' : "") + '><span class="qui">' + esc(x.nom) +
                '</span><span class="mot">' + esc(x.mot) + "</span></li>";
       }).join("") + "</ul>";
-      h += '<button type="button" class="imp-gros" data-impm="encore">Nouvelle manche</button>';
+      if (!m.niveau || restantesImposteur(m.niveau).length) {
+        h += '<button type="button" class="imp-gros" data-impm="encore">Nouvelle manche</button>';
+      }
     } else if (j && m.visible) {
       h += '<p class="imp-info">' + esc(j.nom) + ', ton mot est</p><div class="imp-mot">' + esc(j.mot) + "</div>";
       h += '<button type="button" class="imp-gros" data-impm="cacher">C\'est vu, cacher</button>';
@@ -4737,7 +4760,7 @@ ul.taches.tournees{ opacity: .72; }
       fermerImposteur();
       return;
     }
-    if (a === "encore") { lancerImposteur(); return; }
+    if (a === "encore") { lancerImposteur(m.niveau); return; }
     if (a === "voir") m.visible = true;
     else if (a === "cacher") {
       m.visible = false;
@@ -4761,7 +4784,7 @@ ul.taches.tournees{ opacity: .72; }
     var b = ev.target.closest("[data-imp]");
     if (!b || vue !== "imposteur") return;
     var a = b.getAttribute("data-imp");
-    if (a === "lancer") { lancerImposteur(); return; }
+    if (a === "lancer") { lancerImposteur(b.getAttribute("data-imp-niveau")); return; }
     if (a === "mots") impoEdition = !impoEdition;
     else if (a === "oublier") { impo.joues = []; enregistrerImposteur(); }
     rendreListe();
