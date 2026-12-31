@@ -216,6 +216,7 @@ button{ background: none; border: 0; cursor: pointer; }
   transition: filter .15s ease;
 }
 .ajouter:hover{ filter: brightness(1.12); }
+.ajouter:disabled{ opacity: .45; cursor: default; filter: none; }
 
 .reglages-ligne{
   display: flex;
@@ -1555,6 +1556,33 @@ ul.taches.tournees{ opacity: .72; }
 .tlt-tuile-nom{ font-size: clamp(9.5px, 2.5vw, 12px); font-weight: 700; text-align: center; line-height: 1.2; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; max-width: 100%; }
 .tlt-barre{ flex: none; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .tlt-barre .t-b{ padding: 8px 14px; font-size: 14px; }
+
+/* ---------- imposteur ---------- */
+.imp-champ{ display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--encre-2); }
+.tl-edit .imp-champ input, .tl-edit .imp-champ textarea{ font-size: 16px; font-weight: 400; }
+.imp-centre{
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+  gap: 18px; text-align: center; padding: 10px;
+}
+.imp-info{ font-size: clamp(15px, 4vw, 20px); color: #A9B2C6; line-height: 1.45; max-width: 32em; margin: 0; }
+.imp-nom{ font-family: "Newsreader", Georgia, serif; font-weight: 600; font-size: clamp(34px, 10vw, 64px); line-height: 1.1; overflow-wrap: anywhere; }
+.imp-mot{
+  background: #F2F4F9; color: #0B0D11; border-radius: 14px; padding: 26px 24px;
+  font-size: clamp(30px, 9vw, 60px); font-weight: 800; line-height: 1.15;
+  overflow-wrap: anywhere; max-width: 100%;
+}
+.tlt .imp-gros{ background: #93A5FF; color: #0B0D11; border-radius: 12px; padding: 16px 28px; font-size: 18px; font-weight: 700; }
+.imp-noms{ display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.imp-noms .t-b{ padding: 10px 14px; font-size: 14px; }
+.imp-bilan{ list-style: none; margin: 0; padding: 0; width: min(100%, 560px); display: flex; flex-direction: column; gap: 8px; }
+.imp-bilan li{
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px;
+  background: #171B23; border: 1px solid #343B4B; border-radius: 10px; padding: 12px 14px; text-align: left;
+}
+.imp-bilan li.imposteur{ border-color: #FF8A7A; background: #331B1B; }
+.imp-bilan .qui{ font-size: 15px; color: #A9B2C6; }
+.imp-bilan .mot{ font-size: clamp(19px, 5.5vw, 28px); font-weight: 800; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -1643,6 +1671,7 @@ ul.taches.tournees{ opacity: .72; }
   </div>
 
   <div class="tlt" id="tlt" hidden aria-hidden="true"></div>
+  <div class="tlt" id="imp" hidden aria-hidden="true"></div>
 
   <div class="corps">
     <div class="principal">
@@ -1714,7 +1743,8 @@ ul.taches.tournees{ opacity: .72; }
     { id: "tout",   nom: "Tout" },
     { id: "faites", nom: "Terminées" },
     { id: "idees",  nom: "Ascension Maths" },
-    { id: "tier",   nom: "Tier lists" }
+    { id: "tier",   nom: "Tier lists" },
+    { id: "imposteur", nom: "Imposteur" }
   ];
 
   var RUBRIQUES_DEFAUT = ["Format court", "Format long"];
@@ -2908,12 +2938,13 @@ ul.taches.tournees{ opacity: .72; }
 
     /* le composeur de taches n'a pas de sens sur l'onglet des idees */
     var comp = $("#composeur");
-    if (comp) comp.hidden = (vue === "idees" || vue === "tier");
+    if (comp) comp.hidden = (vue === "idees" || vue === "tier" || vue === "imposteur");
     var rech = $("#recherche");
-    if (rech) rech.hidden = (vue === "tier");
+    if (rech) rech.hidden = (vue === "tier" || vue === "imposteur");
 
     if (vue === "idees") { rendreIdees(boite, fk); return; }
     if (vue === "tier") { rendreTier(boite); return; }
+    if (vue === "imposteur") { rendreImposteur(boite); return; }
     if (!requete && vue === "agenda") { rendreAgenda(boite, fk); return; }
 
     var g = groupes();
@@ -4538,6 +4569,204 @@ ul.taches.tournees{ opacity: .72; }
     if (tierTour && ev.key === "Escape") fermerTournageTier();
   });
 
+  /* ============ imposteur : distribuer les mots en secret ============ */
+
+  var CLE_IMPOSTEUR = "petits-carreaux.imposteur";
+  var impo = { joueurs: "", mots: "", joues: [] };   /* mots : une ligne = des mots voisins separes par « / » */
+  var impoEdition = false;
+  var impoManche = null;   /* manche en cours, jamais enregistree */
+
+  function propreImposteur(v){
+    v = v || {};
+    return {
+      joueurs: typeof v.joueurs === "string" ? v.joueurs : "",
+      mots: typeof v.mots === "string" ? v.mots : "",
+      joues: Array.isArray(v.joues) ? v.joues.filter(function(x){ return typeof x === "string"; }) : []
+    };
+  }
+
+  function chargerImposteur(){
+    try { impo = propreImposteur(JSON.parse(litReglage(CLE_IMPOSTEUR) || "null")); } catch (e) {}
+  }
+
+  function enregistrerImposteur(){
+    ecritReglage(CLE_IMPOSTEUR, JSON.stringify(impo));
+    marquer("imposteur");
+  }
+
+  function joueursImposteur(){
+    return impo.joueurs.split(/[,\n]/).map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+
+  /* « a / b » ; sans espaces, « a/b » marche aussi. Avec les espaces, « 1/2 / 0,5 » reste lisible. */
+  function lignesImposteur(){
+    var deja = {};
+    return impo.mots.split("\n").map(function(s){
+      s = s.trim();
+      var vus = {};
+      var mots = s.split(/\s\/\s/.test(s) ? /\s+\/\s+/ : "/").map(function(m){ return m.trim(); }).filter(function(m){
+        var k = m.toLowerCase();
+        if (!m || vus[k]) return false;
+        vus[k] = 1; return true;
+      });
+      return { cle: mots.join(" / ").toLowerCase(), mots: mots };
+    }).filter(function(l){
+      if (l.mots.length < 2 || deja[l.cle]) return false;
+      deja[l.cle] = 1; return true;
+    });
+  }
+
+  function etatImposteur(){
+    var j = joueursImposteur().length, l = lignesImposteur();
+    if (j < 2) return "Il faut au moins deux prénoms, séparés par des virgules.";
+    if (!l.length) return "Ajoute au moins une ligne avec deux mots séparés par « / ».";
+    var reste = l.filter(function(x){ return impo.joues.indexOf(x.cle) < 0; }).length;
+    return j + " joueurs · " + l.length + (l.length > 1 ? " lignes de mots" : " ligne de mots") +
+           " · " + reste + (reste > 1 ? " pas encore jouées" : " pas encore jouée");
+  }
+
+  function majEtatImposteur(){
+    var e = $("#imp-etat"), b = $("#imp-lancer");
+    if (e) e.textContent = etatImposteur();
+    if (b) b.disabled = joueursImposteur().length < 2 || !lignesImposteur().length;
+  }
+
+  function rendreImposteur(boite){
+    /* une synchro peut re-rendre en pleine frappe : on remet le curseur ou il etait */
+    var a = document.activeElement;
+    var garde = a && (a.id === "imp-joueurs" || a.id === "imp-mots") ? { id: a.id, d: a.selectionStart, f: a.selectionEnd } : null;
+    var ouvert = impoEdition || !lignesImposteur().length;
+
+    var h = '<div class="tl-edit">';
+    h += '<label class="imp-champ">Joueurs, séparés par des virgules' +
+         '<input type="text" id="imp-joueurs" data-garde="1" autocomplete="off" value="' + esc(impo.joueurs) + '"></label>';
+    if (ouvert) {
+      h += '<label class="imp-champ">Mots : une ligne par manche, les mots voisins séparés par « / »' +
+           '<textarea id="imp-mots" data-garde="1" autocomplete="off" placeholder="mot / mot voisin">' + esc(impo.mots) + "</textarea></label>";
+    }
+    h += '<p class="tl-aide" id="imp-etat" role="status"></p>';
+    h += '<div class="tl-boutons"><button type="button" class="ajouter" id="imp-lancer" data-imp="lancer">Distribuer les mots</button>' +
+         '<button type="button" class="pilule" data-imp="mots">' + (ouvert ? "Cacher les mots" : "Modifier les mots") + "</button>" +
+         (impo.joues.length ? '<button type="button" class="pilule" data-imp="oublier">Tout remettre en jeu</button>' : "") + "</div>";
+    h += '<p class="tl-aide">À trois ou plus, un seul joueur reçoit un mot différent, sans le savoir. ' +
+         "À deux, une fois sur deux vous avez le même mot. Une ligne déjà jouée ne ressort pas tant qu'il en reste d'autres.</p>";
+    h += "</div>";
+    boite.innerHTML = h;
+    majEtatImposteur();
+
+    if (garde) {
+      var c = document.getElementById(garde.id);
+      if (c) { c.focus(); c.setSelectionRange(garde.d, garde.f); }
+    }
+  }
+
+  function lancerImposteur(){
+    var j = joueursImposteur(), l = lignesImposteur();
+    if (j.length < 2 || !l.length) return;
+
+    var dispo = l.filter(function(x){ return impo.joues.indexOf(x.cle) < 0; });
+    if (!dispo.length) {
+      /* tout est passe : on repart, sans resservir tout de suite la derniere */
+      var der = impo.joues[impo.joues.length - 1];
+      impo.joues = [];
+      dispo = l.filter(function(x){ return l.length === 1 || x.cle !== der; });
+    }
+    var ligne = dispo[Math.floor(Math.random() * dispo.length)];
+    impo.joues.push(ligne.cle);
+    enregistrerImposteur();
+
+    var deux = melanger(ligne.mots.slice());
+    var qui = Math.floor(Math.random() * j.length);
+    if (j.length === 2 && Math.random() < 0.5) qui = -1;   /* a deux : meme mot une fois sur deux */
+    impoManche = {
+      joueurs: j.map(function(n, i){ return { nom: n, mot: i === qui ? deux[1] : deux[0] }; }),
+      imposteur: qui,
+      premier: Math.floor(Math.random() * j.length),
+      i: 0, visible: false, relit: false, fin: false
+    };
+    $("#imp").hidden = false;
+    $("#imp").setAttribute("aria-hidden", "false");
+    rendreMancheImposteur();
+  }
+
+  function fermerImposteur(){
+    if (!impoManche) return;
+    impoManche = null;
+    impoEdition = false;
+    $("#imp").innerHTML = "";
+    $("#imp").hidden = true;
+    $("#imp").setAttribute("aria-hidden", "true");
+    rendreListe();
+  }
+
+  function rendreMancheImposteur(){
+    var m = impoManche, j = m.joueurs[m.i], h = '<div class="imp-centre">';
+    if (m.fin) {
+      h += '<div class="imp-nom">' + (m.imposteur < 0 ? "Même mot !" : (m.joueurs.length === 2 ? "Deux mots !" : esc(m.joueurs[m.imposteur].nom))) + "</div>";
+      h += '<p class="imp-info">' + (m.imposteur < 0 ? "Il n'y avait pas d'imposteur." :
+           (m.joueurs.length === 2 ? "Vous n'aviez pas le même mot." : "avait le mot différent.")) + "</p>";
+      h += '<ul class="imp-bilan">' + m.joueurs.map(function(x, i){
+        return '<li' + (i === m.imposteur && m.joueurs.length > 2 ? ' class="imposteur"' : "") + '><span class="qui">' + esc(x.nom) +
+               '</span><span class="mot">' + esc(x.mot) + "</span></li>";
+      }).join("") + "</ul>";
+      h += '<button type="button" class="imp-gros" data-impm="encore">Nouvelle manche</button>';
+    } else if (j && m.visible) {
+      h += '<p class="imp-info">' + esc(j.nom) + ', ton mot est</p><div class="imp-mot">' + esc(j.mot) + "</div>";
+      h += '<button type="button" class="imp-gros" data-impm="cacher">C\'est vu, cacher</button>';
+    } else if (j) {
+      h += '<p class="imp-info">' + (m.relit ? "Seulement pour" : "Passe le téléphone à") + '</p><div class="imp-nom">' + esc(j.nom) + "</div>";
+      h += '<button type="button" class="imp-gros" data-impm="voir">Voir mon mot</button>';
+      h += '<p class="imp-info">' + (m.relit ? "" : (m.i + 1) + " / " + m.joueurs.length) + "</p>";
+    } else {
+      h += '<p class="imp-info">Tout le monde a son mot. Commence :</p><div class="imp-nom">' + esc(m.joueurs[m.premier].nom) + "</div>";
+      h += '<button type="button" class="imp-gros" data-impm="reveler">Révéler les mots</button>';
+      h += '<p class="imp-info">Mot oublié ? Touche ton prénom.</p><div class="imp-noms">' + m.joueurs.map(function(x, i){
+        return '<button type="button" class="t-b" data-impm="relire" data-i="' + i + '">' + esc(x.nom) + "</button>";
+      }).join("") + "</div>";
+    }
+    h += '</div><div class="tlt-barre"><button type="button" class="t-b" data-impm="fermer">Fermer</button></div>';
+    $("#imp").innerHTML = h;
+  }
+
+  $("#imp").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-impm]"), m = impoManche;
+    if (!b || !m) return;
+    var a = b.getAttribute("data-impm");
+    if (a === "fermer") {
+      if (!m.fin && !window.confirm("Arrêter cette manche ? Les mots distribués seront perdus.")) return;
+      fermerImposteur();
+      return;
+    }
+    if (a === "encore") { lancerImposteur(); return; }
+    if (a === "voir") m.visible = true;
+    else if (a === "cacher") {
+      m.visible = false;
+      m.i = m.relit ? m.joueurs.length : m.i + 1;
+      m.relit = false;
+    }
+    else if (a === "relire") { m.i = +b.getAttribute("data-i"); m.relit = true; }
+    else if (a === "reveler") m.fin = true;
+    rendreMancheImposteur();
+  });
+
+  $("#liste").addEventListener("input", function(ev){
+    if (ev.target.id === "imp-joueurs") impo.joueurs = ev.target.value;
+    else if (ev.target.id === "imp-mots") { impo.mots = ev.target.value; impoEdition = true; }
+    else return;
+    enregistrerImposteur();
+    majEtatImposteur();
+  });
+
+  $("#liste").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-imp]");
+    if (!b || vue !== "imposteur") return;
+    var a = b.getAttribute("data-imp");
+    if (a === "lancer") { lancerImposteur(); return; }
+    if (a === "mots") impoEdition = !impoEdition;
+    else if (a === "oublier") { impo.joues = []; enregistrerImposteur(); }
+    rendreListe();
+  });
+
   /* ============ Ascension Maths : idées de vidéos ============ */
 
   function chargerIdees(){
@@ -5060,6 +5289,13 @@ ul.taches.tournees{ opacity: .72; }
         if (!tierlists.some(function(l){ return l.id === tierActif; })) tierActif = tierlists[0] ? tierlists[0].id : null;
         ecritReglage(CLE_TIER, JSON.stringify({ listes: tierlists }));
       }
+    },
+    imposteur: {
+      lire: function(){ return impo; },
+      ecrire: function(v){
+        impo = propreImposteur(v);
+        ecritReglage(CLE_IMPOSTEUR, JSON.stringify(impo));
+      }
     }
   };
 
@@ -5393,6 +5629,7 @@ ul.taches.tournees{ opacity: .72; }
       rubriques: rubriques,
       catsVideo: catsVideo,
       tierlists: tierlists,
+      imposteur: impo,
       taches: taches
     }, null, 2);
   }
@@ -5553,6 +5790,11 @@ ul.taches.tournees{ opacity: .72; }
         enregistrerTier();
       }
 
+      if (brut.imposteur && typeof brut.imposteur === "object") {
+        impo = propreImposteur(brut.imposteur);
+        enregistrerImposteur();
+      }
+
       if (Array.isArray(brut.cours)) {
         cours = brut.cours.filter(function(c){
           return c && typeof c.titre === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.date);
@@ -5599,6 +5841,7 @@ ul.taches.tournees{ opacity: .72; }
   chargerCours();
   chargerIdees();
   chargerTier();
+  chargerImposteur();
   chargerTournees();
   rendre(true);
   majNoteSauvegarde();
