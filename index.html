@@ -4572,7 +4572,7 @@ ul.taches.tournees{ opacity: .72; }
   /* ============ imposteur : distribuer les mots en secret ============ */
 
   var CLE_IMPOSTEUR = "petits-carreaux.imposteur";
-  var impo = { joueurs: "", mots: "", joues: [] };   /* mots : une ligne = des mots voisins separes par « / » */
+  var impo = { joueurs: "", mots: "", joues: [], derniers: [] };   /* mots : une ligne = des mots voisins separes par « / » */
   /* manches toutes pretes, jamais affichees a l'ecran : personne ne doit connaitre les mots avant de jouer.
      Au moins trois notions par ligne, assez proches pour que les memes indices leur conviennent. */
   var MANCHES_IMPOSTEUR = {
@@ -4633,7 +4633,8 @@ ul.taches.tournees{ opacity: .72; }
     return {
       joueurs: typeof v.joueurs === "string" ? v.joueurs : "",
       mots: typeof v.mots === "string" ? v.mots : "",
-      joues: Array.isArray(v.joues) ? v.joues.filter(function(x){ return typeof x === "string"; }) : []
+      joues: Array.isArray(v.joues) ? v.joues.filter(function(x){ return typeof x === "string"; }) : [],
+      derniers: Array.isArray(v.derniers) ? v.derniers.filter(function(x){ return typeof x === "string"; }).slice(-2) : []
     };
   }
 
@@ -4739,11 +4740,18 @@ ul.taches.tournees{ opacity: .72; }
     }
     var ligne = dispo[Math.floor(Math.random() * dispo.length)];
     impo.joues.push(ligne.cle);
-    enregistrerImposteur();
 
     var deux = melanger(ligne.mots.slice());
     var qui = Math.floor(Math.random() * j.length);
     if (j.length === 2 && Math.random() < 0.5) qui = -1;   /* a deux : meme mot une fois sur deux */
+    if (j.length > 2) {
+      /* jamais plus de deux fois de suite la meme personne */
+      var d = impo.derniers, bloque = d.length === 2 && d[0] === d[1] ? d[0] : null;
+      var possibles = j.map(function(n, i){ return i; }).filter(function(i){ return j[i].toLowerCase() !== bloque; });
+      if (possibles.length) qui = possibles[Math.floor(Math.random() * possibles.length)];
+      impo.derniers = d.concat(j[qui].toLowerCase()).slice(-2);
+    }
+    enregistrerImposteur();
     impoManche = {
       niveau: niveau || null,
       joueurs: j.map(function(n, i){ return { nom: n, mot: i === qui ? deux[1] : deux[0] }; }),
